@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A hug for Reshma</title>
+<meta name="claude:search" content="A playful tap game for Reshma about asking for a hug. Buttons run away from her finger, and flowers fall on each new screen. Soft pink design with large handwritten headings.">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#ffe3ec;--ink:#5a1736;--yes:#c2255c;--on:#fff;--no:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2b0d1c;--ink:#ffdbe7;--yes:#ff7aa8;--on:#2b0d1c;--no:#4a1c33;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#2b0d1c;--ink:#ffdbe7;--yes:#ff7aa8;--on:#2b0d1c;--no:#4a1c33;color-scheme:dark}
+*{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Nunito,sans-serif;overflow:hidden;text-align:center}
+main{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
+h1{font:700 clamp(2.4rem,10vw,4rem)/1.1 Caveat,cursive;margin:0 0 16px;max-width:14ch}
+p{font-size:1.15rem;margin:0 0 12px;min-height:1.5em}
+.row{display:flex;gap:24px;justify-content:center;align-items:center;min-height:80px;margin-top:24px}
+button{font:800 1.2rem Nunito,sans-serif;border:2px solid var(--yes);border-radius:40px;padding:14px 36px;background:var(--no);color:var(--ink);cursor:pointer;touch-action:none;user-select:none;transition:left .15s,top .15s}
+button.yes{background:var(--yes);color:var(--on)}
+.f{position:fixed;top:-50px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+function flowers(){
+  document.querySelectorAll('.f').forEach(f=>f.remove());
+  for(let i=0;i<40;i++){
+    const f=document.createElement('span');f.className='f';
+    f.textContent=['🌸','🌺','🌷','🌹','🌼'][i%5];
+    f.style.cssText=`left:${Math.random()*95}%;font-size:${18+Math.random()*22}px;animation-duration:${3+Math.random()*3}s;animation-delay:${Math.random()*2}s`;
+    f.onanimationend=()=>f.remove();
+    document.body.appendChild(f);
+  }
+}
+function page(html){
+  document.querySelectorAll('body>button').forEach(b=>b.remove());
+  app.innerHTML=html;flowers();
+}
+function jump(b){
+  const w=b.offsetWidth,h=b.offsetHeight,old=b.getBoundingClientRect();
+  if(b.parentNode!==document.body){
+    const gap=document.createElement('span');gap.style.cssText=`width:${w}px;height:${h}px`;
+    b.replaceWith(gap);document.body.appendChild(b);
+  }
+  let x,y,n=0;
+  do{x=12+Math.random()*(innerWidth-w-24);y=60+Math.random()*(innerHeight-h-120);n++}
+  while(n<30&&Math.hypot(x-old.left,y-old.top)<140);
+  Object.assign(b.style,{position:'fixed',left:x+'px',top:y+'px',zIndex:2});
+}
+// A button that always escapes: it has no click action at all
+function runaway(b,onTry){
+  const go=e=>{e.preventDefault();jump(b);onTry&&onTry()};
+  b.tabIndex=-1;
+  b.addEventListener('pointerdown',go);
+  b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')go(e)});
+}
+function start(){
+  page(`<h1>Reshma, if you want to hug me, tap Yes</h1><p id="msg">But where is Yes? 🤭</p><div class="row"><button id="no">No</button></div>`);
+  let tries=0,done=false;
+  const msg=document.getElementById('msg');
+  const lines=['Oops, you missed! 😜','Try again!','Not so fast!','You cannot say No 😌','Almost… not really!'];
+  runaway(document.getElementById('no'),()=>{
+    if(done)return;
+    msg.textContent=lines[tries%lines.length];
+    if(++tries>=4){done=true;finallyYes()}
+  });
+}
+function finallyYes(){
+  page(`<h1>You finally got the option!</h1><p>Now you can say Yes 🥰</p><div class="row"><button class="yes" id="y">Yes</button></div>`);
+  document.getElementById('y').onclick=late;
+}
+function late(){
+  page(`<h1>It is too late… but there is an option 😏</h1><p>Will you hug me?</p><p id="msg"></p><div class="row"><button class="yes" id="y">Yes</button><button id="no">No</button></div>`);
+  const y=document.getElementById('y'),n=document.getElementById('no'),msg=document.getElementById('msg');
+  let state=0;
+  // Yes stays in the top half and No in the bottom half, so they never overlap
+  const move=b=>{jump(b);const half=innerHeight/2-b.offsetHeight-20;b.style.top=(b===y?20:innerHeight/2)+Math.random()*half+'px'};
+  [y,n].forEach(b=>{
+    let armed=false;
+    b.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      armed=state===2;
+      if(state===2)return;
+      if(state===1){move(b);return}
+      state=1;move(y);move(n);
+      let left=4;
+      msg.textContent='Catch us if you can! 4';
+      const timer=setInterval(()=>{
+        if(!y.isConnected){clearInterval(timer);return}
+        if(--left>0)msg.textContent='Catch us if you can! '+left;
+        else{clearInterval(timer);state=2;msg.textContent='Okay, now you can choose 💖'}
+      },1000);
+    });
+    b.addEventListener('pointerenter',e=>{if(state===1&&e.pointerType==='mouse')move(b)});
+    b.addEventListener('click',e=>{if(state===2&&(armed||e.detail===0))(b===y?end:sure)()});
+  });
+}
+function sure(){
+  page(`<h1>No is not accepted 🙈</h1><p>Please think again.</p><div class="row"><button class="yes" id="again">Try again</button></div>`);
+  document.getElementById('again').onclick=late;
+}
+function end(){
+  page(`<h1>You did it, Reshma!</h1><p>You can hug me more 😘😘</p>`);
+  setInterval(flowers,5000);
+}
+start();
+</script>
+</body>
+</html>
